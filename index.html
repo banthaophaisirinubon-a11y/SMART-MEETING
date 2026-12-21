@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SMART MEETING Recorder</title>
+<style>
+:root{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#172033;background:#f4f7fb}
+*{box-sizing:border-box}body{margin:0}.wrap{max-width:760px;margin:32px auto;padding:18px}
+header,.panel{background:white;border:1px solid #e4eaf2;border-radius:20px;padding:22px;margin-bottom:16px;box-shadow:0 8px 28px #18345a0c}
+h1{margin:0 0 6px;font-size:25px}.muted{color:#64748b;font-size:14px}
+label{display:block;font-weight:650;margin:14px 0 6px}
+input,select,button{font:inherit}input,select{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:11px;background:#fff}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}button{border:0;border-radius:12px;padding:12px 18px;font-weight:700;cursor:pointer}
+.primary{background:#2459d3;color:white}.stop{background:#fee2e2;color:#991b1b}.soft{background:#e8eef8;color:#24324a}
+button:disabled{opacity:.45;cursor:not-allowed}#preview{width:100%;max-height:360px;background:#101827;border-radius:14px;margin-top:14px;display:none}
+.timer{font-size:32px;font-weight:800;font-variant-numeric:tabular-nums;margin:8px 0}
+.status{padding:12px;background:#f1f5f9;border-radius:12px;margin-top:14px;white-space:pre-wrap}
+small{color:#64748b}.hidden{display:none}
+</style></head>
+<body><main class="wrap">
+<header><h1>SMART MEETING</h1><div class="muted">เครื่องบันทึกเสียงและวิดีโอสำหรับ Android / Chrome</div></header>
+<section class="panel">
+<label for="meeting">ชื่อการประชุม / รหัสการประชุม</label><input id="meeting" placeholder="เช่น ประชุมคณะกรรมการ ครั้งที่ 1/2570">
+<label for="mode">รูปแบบการบันทึก</label><select id="mode"><option value="audio">เสียงอย่างเดียว</option><option value="video">วิดีโอพร้อมเสียง</option></select>
+<div class="timer" id="timer">00:00:00</div>
+<div class="actions"><button class="primary" id="start">เริ่มบันทึก</button><button class="soft" id="pause" disabled>พัก</button><button class="stop" id="finish" disabled>หยุดและบันทึกไฟล์</button></div>
+<video id="preview" autoplay muted playsinline></video>
+<div class="status" id="status">พร้อมใช้งาน — เปิดหน้านี้ผ่าน HTTPS และอนุญาตไมโครโฟนเมื่อ Chrome ถาม</div>
+</section>
+<section class="panel">
+<h3>นำไฟล์เข้าสู่ SMART MEETING</h3>
+<p>หลังหยุดบันทึก ระบบจะดาวน์โหลดไฟล์ WebM ลงในโทรศัพท์/คอมพิวเตอร์ จากนั้นเปิด SMART MEETING (Apps Script) แล้วเลือกเมนูนำเข้าไฟล์เสียง/วิดีโอ เพื่อถอดเสียงและจัดทำรายงานด้วย Gemini</p>
+<small>ข้อจำกัด: หน้านี้เป็นเครื่องบันทึกแยกเพื่อหลีกเลี่ยงข้อจำกัดไมโครโฟนใน iframe ของ Apps Script โดยตรง ไม่ส่งไฟล์ขึ้น Google Drive อัตโนมัติ</small>
+</section></main>
+<script>
+const $=id=>document.getElementById(id);
+let stream=null,rec=null,chunks=[],started=0,elapsed=0,tick=null;
+function fmt(s){s=Math.floor(s);return [Math.floor(s/3600),Math.floor(s%3600/60),s%60].map(x=>String(x).padStart(2,'0')).join(':')}
+function setStatus(t){$('status').textContent=t}
+function stopTracks(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}}
+$('start').onclick=async()=>{
+ if(!navigator.mediaDevices?.getUserMedia){setStatus('เบราว์เซอร์ไม่รองรับการบันทึก กรุณาเปิดด้วย Chrome ผ่าน HTTPS');return}
+ try{
+  const video=$('mode').value==='video';
+  stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:video?{facingMode:'environment'}:false});
+  if(video){$('preview').srcObject=stream;$('preview').style.display='block'}
+  chunks=[];let mime=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','audio/webm;codecs=opus','audio/webm'].find(t=>MediaRecorder.isTypeSupported(t));
+  rec=new MediaRecorder(stream,mime?{mimeType:mime}:{});
+  rec.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data)};
+  rec.onstop=()=>{
+   const blob=new Blob(chunks,{type:rec.mimeType||'audio/webm'});
+   const url=URL.createObjectURL(blob),a=document.createElement('a');
+   const safe=($('meeting').value||'SMART_MEETING').replace(/[^\p{L}\p{N}_-]+/gu,'_');
+   a.href=url;a.download=safe+'_'+new Date().toISOString().replace(/[:.]/g,'-')+'.webm';a.click();
+   setTimeout(()=>URL.revokeObjectURL(url),30000);setStatus('บันทึกไฟล์แล้ว ('+(blob.size/1024/1024).toFixed(2)+' MB) ดาวน์โหลดเรียบร้อย กรุณานำไฟล์เข้า SMART MEETING เพื่อถอดเสียง');stopTracks();
+   $('preview').srcObject=null;$('preview').style.display='none';$('start').disabled=false;$('pause').disabled=true;$('finish').disabled=true;
+  };
+  rec.start(1000);started=Date.now();tick=setInterval(()=>$('timer').textContent=fmt(elapsed+(Date.now()-started)/1000),500);
+  $('start').disabled=true;$('pause').disabled=false;$('finish').disabled=false;setStatus('กำลังบันทึก'+(video?'วิดีโอพร้อมเสียง':'เสียง')+' — อย่าปิดหน้านี้');
+ }catch(e){stopTracks();setStatus('เปิดไมโครโฟน/กล้องไม่สำเร็จ: '+e.name+' — '+e.message+'\nตรวจสอบสิทธิ์เว็บไซต์ใน Chrome และลองใหม่')}
+};
+$('pause').onclick=()=>{if(!rec)return;if(rec.state==='recording'){rec.pause();elapsed+=(Date.now()-started)/1000;clearInterval(tick);$('pause').textContent='บันทึกต่อ';setStatus('พักการบันทึก')}else if(rec.state==='paused'){rec.resume();started=Date.now();tick=setInterval(()=>$('timer').textContent=fmt(elapsed+(Date.now()-started)/1000),500);$('pause').textContent='พัก';setStatus('กำลังบันทึกต่อ')}};
+$('finish').onclick=()=>{if(rec&&rec.state!=='inactive'){clearInterval(tick);rec.stop();$('timer').textContent=fmt(elapsed+(Date.now()-started)/1000);$('pause').textContent='พัก'}};
+</script></body></html>
