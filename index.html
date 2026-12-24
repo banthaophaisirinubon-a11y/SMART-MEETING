@@ -10,9 +10,9 @@ header,.panel{background:white;border:1px solid #e4eaf2;border-radius:20px;paddi
 h1{margin:0 0 6px;font-size:25px}.muted{color:#64748b;font-size:14px}
 label{display:block;font-weight:650;margin:14px 0 6px}
 input,select,button{font:inherit}input,select{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:11px;background:#fff}
-.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}button{border:0;border-radius:12px;padding:12px 18px;font-weight:700;cursor:pointer}
-.primary{background:#2459d3;color:white}.stop{background:#fee2e2;color:#991b1b}.soft{background:#e8eef8;color:#24324a}
-button:disabled{opacity:.45;cursor:not-allowed}#preview{width:100%;max-height:360px;background:#101827;border-radius:14px;margin-top:14px;display:none}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}button{appearance:none;border:1px solid transparent;border-radius:12px;padding:12px 18px;font-weight:700;cursor:pointer;transition:transform .16s ease,box-shadow .16s ease,filter .16s ease;background:linear-gradient(135deg,#3478ef,#2458c7);color:#fff;box-shadow:0 4px 12px #2458c724}button:hover:not(:disabled){transform:translateY(-1px);filter:brightness(1.04);box-shadow:0 7px 17px #2458c72e}button:active:not(:disabled){transform:scale(.98)}button:focus-visible{outline:3px solid #8db7ff;outline-offset:2px}
+.primary{background:linear-gradient(135deg,#3478ef,#2458c7);color:white}.stop{background:linear-gradient(135deg,#ec6471,#c9364a);color:white}.soft{background:#e8eef8;color:#24324a;box-shadow:none;border-color:#dfe7f2}.soft:hover:not(:disabled){background:#dfe8f5;box-shadow:0 5px 12px #243b5a12}
+button:disabled{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none}#preview{width:100%;max-height:360px;background:#101827;border-radius:14px;margin-top:14px;display:none}
 .timer{font-size:32px;font-weight:800;font-variant-numeric:tabular-nums;margin:8px 0}
 .status{padding:12px;background:#f1f5f9;border-radius:12px;margin-top:14px;white-space:pre-wrap}
 small{color:#64748b}.hidden{display:none}
@@ -20,42 +20,72 @@ small{color:#64748b}.hidden{display:none}
 <body><main class="wrap">
 <header><h1>SMART MEETING</h1><div class="muted">เครื่องบันทึกเสียงและวิดีโอสำหรับ Android / Chrome</div></header>
 <section class="panel">
-<label for="meeting">ชื่อการประชุม / รหัสการประชุม</label><input id="meeting" placeholder="เช่น ประชุมคณะกรรมการ ครั้งที่ 1/2570">
+<label for="meeting">ชื่อไฟล์ (ใช้ตั้งชื่อไฟล์)</label><input id="meeting" placeholder="ประชุมคณะกรรมการ ครั้งที่ 1/2570">
+<label for="meetingId">รหัสการประชุมในระบบ</label><input id="meetingId" placeholder="ระบบจะกรอกให้อัตโนมัติเมื่อเปิดจาก SMART MEETING">
+<label for="endpoint">Web App URL (ลงท้ายด้วย /exec)</label><input id="endpoint" type="url" placeholder="https://script.google.com/macros/s/.../exec">
 <label for="mode">รูปแบบการบันทึก</label><select id="mode"><option value="audio">เสียงอย่างเดียว</option><option value="video">วิดีโอพร้อมเสียง</option></select>
 <div class="timer" id="timer">00:00:00</div>
 <div class="actions"><button class="primary" id="start">เริ่มบันทึก</button><button class="soft" id="pause" disabled>พัก</button><button class="stop" id="finish" disabled>หยุดและบันทึกไฟล์</button></div>
 <video id="preview" autoplay muted playsinline></video>
-<div class="status" id="status">พร้อมใช้งาน — เปิดหน้านี้ผ่าน HTTPS และอนุญาตไมโครโฟนเมื่อ Chrome ถาม</div>
+<div class="status" id="status">พร้อมใช้งาน — ต้องเปิดผ่าน HTTPS และอนุญาตไมโครโฟนใน Chrome (ไอคอนตั้งค่าด้านซ้ายแถบที่อยู่)</div>
 </section>
 <section class="panel">
-<h3>นำไฟล์เข้าสู่ SMART MEETING</h3>
-<p>หลังหยุดบันทึก ระบบจะดาวน์โหลดไฟล์ WebM ลงในโทรศัพท์/คอมพิวเตอร์ จากนั้นเปิด SMART MEETING (Apps Script) แล้วเลือกเมนูนำเข้าไฟล์เสียง/วิดีโอ เพื่อถอดเสียงและจัดทำรายงานด้วย Gemini</p>
-<small>ข้อจำกัด: หน้านี้เป็นเครื่องบันทึกแยกเพื่อหลีกเลี่ยงข้อจำกัดไมโครโฟนใน iframe ของ Apps Script โดยตรง ไม่ส่งไฟล์ขึ้น Google Drive อัตโนมัติ</small>
+<h3>ส่งไฟล์และจัดทำรายงานอัตโนมัติ</h3>
+<p>เมื่อกดหยุด ระบบจะส่งไฟล์เข้า Google Drive จากนั้นถอดเสียงและสร้างรายงานด้วย Gemini โดยอัตโนมัติ</p>
+<small>ต้องเปิดจากปุ่มใน SMART MEETING เพื่อรับรหัสประชุมและ URL หรือกรอกข้อมูลทั้งสองช่องด้วยตนเอง</small>
 </section></main>
+<iframe name="uploadFrame" id="uploadFrame" style="display:none"></iframe>
+<form id="uploadForm" method="post" target="uploadFrame" style="display:none"><input name="payload" id="payload"></form>
 <script>
 const $=id=>document.getElementById(id);
+const params=new URLSearchParams(location.search);
+$('endpoint').value=params.get('endpoint')||'';
+$('meetingId').value=params.get('meetingId')||'';
+window.addEventListener('message',e=>{
+ if(!e.data||e.data.type!=='SMART_MEETING_UPLOAD_RESULT')return;
+ const r=e.data.data||{};
+ setStatus(r.success?'✓ '+r.message:'เกิดข้อผิดพลาด: '+(r.message||'ไม่ทราบสาเหตุ'));if(window.opener)window.opener.postMessage(e.data,'*');
+});
 let stream=null,rec=null,chunks=[],started=0,elapsed=0,tick=null;
 function fmt(s){s=Math.floor(s);return [Math.floor(s/3600),Math.floor(s%3600/60),s%60].map(x=>String(x).padStart(2,'0')).join(':')}
 function setStatus(t){$('status').textContent=t}
 function stopTracks(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}}
 $('start').onclick=async()=>{
- if(!navigator.mediaDevices?.getUserMedia){setStatus('เบราว์เซอร์ไม่รองรับการบันทึก กรุณาเปิดด้วย Chrome ผ่าน HTTPS');return}
+ if(!window.isSecureContext){setStatus('หน้านี้ไม่ได้เปิดผ่าน HTTPS จึงใช้ไมโครโฟนไม่ได้ กรุณาเปิดลิงก์ GitHub Pages ที่ขึ้นต้นด้วย https://');return}
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.MediaRecorder){setStatus('Chrome นี้ไม่รองรับ MediaRecorder/ไมโครโฟน กรุณาอัปเดต Chrome และเปิดผ่าน HTTPS');return}
  try{
   const video=$('mode').value==='video';
   stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:video?{facingMode:'environment'}:false});
   if(video){$('preview').srcObject=stream;$('preview').style.display='block'}
-  chunks=[];let mime=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','audio/webm;codecs=opus','audio/webm'].find(t=>MediaRecorder.isTypeSupported(t));
+  chunks=[];let candidates=video?['video/webm;codecs=vp8,opus','video/webm;codecs=vp9,opus','video/webm']:['audio/webm;codecs=opus','audio/webm'];let mime=candidates.find(t=>MediaRecorder.isTypeSupported(t));
   rec=new MediaRecorder(stream,mime?{mimeType:mime}:{});
   rec.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data)};
-  rec.onstop=()=>{
+  rec.onstop=async()=>{
+   if(tick){clearInterval(tick);tick=null}
    const blob=new Blob(chunks,{type:rec.mimeType||'audio/webm'});
-   const url=URL.createObjectURL(blob),a=document.createElement('a');
-   const safe=($('meeting').value||'SMART_MEETING').replace(/[^\p{L}\p{N}_-]+/gu,'_');
-   a.href=url;a.download=safe+'_'+new Date().toISOString().replace(/[:.]/g,'-')+'.webm';a.click();
-   setTimeout(()=>URL.revokeObjectURL(url),30000);setStatus('บันทึกไฟล์แล้ว ('+(blob.size/1024/1024).toFixed(2)+' MB) ดาวน์โหลดเรียบร้อย กรุณานำไฟล์เข้า SMART MEETING เพื่อถอดเสียง');stopTracks();
-   $('preview').srcObject=null;$('preview').style.display='none';$('start').disabled=false;$('pause').disabled=true;$('finish').disabled=true;
-  };
-  rec.start(1000);started=Date.now();tick=setInterval(()=>$('timer').textContent=fmt(elapsed+(Date.now()-started)/1000),500);
+   stopTracks();
+   $('preview').srcObject=null;$('preview').style.display='none';
+   $('start').disabled=false;$('pause').disabled=true;$('finish').disabled=true;
+   if(!blob.size){setStatus('ไม่พบข้อมูลเสียงที่บันทึก');return}
+   if(blob.size>20*1024*1024){setStatus('ไฟล์มีขนาดเกิน 20 MB กรุณาบันทึกช่วงสั้นลง');return}
+   const endpoint=$('endpoint').value.trim(), meetingId=$('meetingId').value.trim();
+   if(!endpoint||!meetingId){setStatus('ยังไม่ได้เชื่อมต่อระบบ กรุณาเปิดเครื่องบันทึกจากปุ่มใน SMART MEETING');return}
+   setStatus('กำลังเตรียมไฟล์เพื่อส่งเข้า Google Drive และ AI...');
+   try{
+    const base64=await new Promise((resolve,reject)=>{
+     const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.onerror=reject;reader.readAsDataURL(blob);
+    });
+    $('uploadForm').action=endpoint;
+    $('payload').value=JSON.stringify({
+     meetingId:meetingId,
+     base64:base64,
+     mimeType:blob.type||'audio/webm',
+     fileName:(($('meeting').value||'SMART_MEETING').replace(/[^\p{L}\p{N}_-]+/gu,'_'))+'_'+Date.now()+'.webm'
+    });
+    $('uploadForm').submit();
+    setStatus('อัปโหลดแล้ว: กำลังบันทึกไฟล์ลง Drive จากนั้นระบบจะถอดเสียงและสร้างรายงาน กรุณาอย่าปิดหน้านี้...');
+   }catch(err){setStatus('เตรียมไฟล์ไม่สำเร็จ: '+(err.message||err))}
+  };  rec.start(1000);started=Date.now();tick=setInterval(()=>$('timer').textContent=fmt(elapsed+(Date.now()-started)/1000),500);
   $('start').disabled=true;$('pause').disabled=false;$('finish').disabled=false;setStatus('กำลังบันทึก'+(video?'วิดีโอพร้อมเสียง':'เสียง')+' — อย่าปิดหน้านี้');
  }catch(e){stopTracks();setStatus('เปิดไมโครโฟน/กล้องไม่สำเร็จ: '+e.name+' — '+e.message+'\nตรวจสอบสิทธิ์เว็บไซต์ใน Chrome และลองใหม่')}
 };
